@@ -3,6 +3,7 @@
 //  (round shapes + each character's own face painted from her artwork)
 // =====================================================================
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const FACES = {}; let SKIN = {};
 export async function loadDolls(v = '') {
@@ -42,6 +43,15 @@ function pattern(kind, a, b) { const k = 'pat' + kind + a + b; if (M[k]) return 
 function part(geo, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; return o; }
 const sph = (r, ws = 18, hs = 14) => new THREE.SphereGeometry(r, ws, hs);
 const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 5, 12);
+
+// bake a group's direct child meshes that share a material into one mesh
+function mergeGroup(g) {
+  const buckets = new Map();
+  for (const o of [...g.children]) { if (!o.isMesh || o.material.transparent || Array.isArray(o.material)) continue; const k = o.material.uuid; if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(o); }
+  for (const list of buckets.values()) { if (list.length < 2) continue;
+    const geos = list.map(o => { o.updateMatrix(); const q = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix); for (const n of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(n)) q.deleteAttribute(n); return q; });
+    const m = mergeGeometries(geos); if (!m) continue; const mesh = new THREE.Mesh(m, list[0].material); mesh.castShadow = true; mesh.receiveShadow = true; list.forEach(o => g.remove(o)); g.add(mesh); }
+}
 
 // ---------------------------------------------------------------- build
 export function makeDoll(id) {
@@ -121,6 +131,7 @@ export function makeDoll(id) {
   const H = D.h; root.scale.setScalar(H / 1.07);
   const sh = new THREE.Mesh(new THREE.CircleGeometry(0.16, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.005; root.add(sh);
 
+  [body, head, ...legs, ...arms].forEach(mergeGroup);
   const c = { root, body, head, legs, arms, kind: 'doll', id, height: H, t: Math.random() * 10 };
   c.update = (dt, yaw, camPos, moving, speed = 1, talking = false) => {
     c.t += dt; root.rotation.y = yaw;

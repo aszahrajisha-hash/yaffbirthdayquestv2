@@ -10,7 +10,7 @@ import { loadDolls, makeDoll, DOLL_IDS } from './dolls.js';
 import { createPipeline, QUALITY, LOOKS } from './fx.js';
 import { WIND, ambience } from './nature.js';
 
-const VERSION = '?v=3d5';
+const VERSION = '?v=3d6';
 const $ = id => document.getElementById(id);
 const SAVE_KEY = 'birthdayquest3d_save_v1', END_KEY = 'birthdayquest3d_endings_v1';
 const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
@@ -19,13 +19,13 @@ if (isTouch) document.body.classList.add('touch');
 // ------------------------------------------------------------ renderer
 const cv = $('game3d');
 const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
-const PIXR = Math.min(window.devicePixelRatio || 1, QUALITY === 'high' ? 1.5 : QUALITY === 'mid' ? 1.25 : 1); renderer.setPixelRatio(PIXR);
+const PIXR = Math.min(window.devicePixelRatio || 1, QUALITY === 'high' ? 1.5 : QUALITY === 'mid' ? 1 : 0.85); renderer.setPixelRatio(PIXR);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 700);
 const hemi = new THREE.HemisphereLight('#ffffff', '#6aa65f', 0.4); scene.add(hemi);
-const sun = new THREE.DirectionalLight('#fff4e0', 2.1); sun.castShadow = true; const SM = QUALITY === 'high' ? 4096 : 2048; sun.shadow.mapSize.set(SM, SM); sun.shadow.normalBias = 0.04;
+const sun = new THREE.DirectionalLight('#fff4e0', 2.1); sun.castShadow = true; const SM = QUALITY === 'high' ? 4096 : QUALITY === 'mid' ? 2048 : 1024; sun.shadow.mapSize.set(SM, SM); sun.shadow.normalBias = 0.04;
 Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 160 }); sun.shadow.bias = -0.0004; scene.add(sun, sun.target);
 const roomLight = new THREE.PointLight('#ffd9a8', 40, 30, 1.6); roomLight.position.set(0, 3.6, 0); roomLight.castShadow = false;
 const alarmLight = new THREE.PointLight('#ff2a3a', 0, 40); alarmLight.position.set(0, 6, 0); scene.add(alarmLight);
@@ -127,7 +127,7 @@ function applyDyn() {
     if (d.kind === 'barrier') { d.g.visible = !f.barrier_open; d.col.disabled = !!f.barrier_open; }
     if (d.kind === 'terminal') d.scr.material.color.set(f.grid_on ? '#58c8ff' : '#1b1f2c');
     if (d.kind === 'pylon') d.core.material.color.set(f.grid_on ? '#58c8ff' : '#2a3550');
-    if (d.kind === 'citylight') { const [dark, lit] = d.mesh.userData.cityLit; d.mesh.material = f.grid_on ? lit : dark; }
+    if (d.kind === 'citymat') { const t = f.grid_on ? d.lit : d.dark; d.m.map = t; d.m.emissiveMap = t; d.m.emissiveIntensity = f.grid_on ? 1.1 : 0.6; }
   }
   for (const c of G.world.colliders) if (c.unlessFlag) c.disabled = !!f[c.unlessFlag];
   for (const p of G.world.portals) { const act = STORY.portalActive(p) || p.to === 'home'; p.ring.visible = true; p.disc.visible = act; p.ring.material.color.set(act ? (p.world === 'wild' ? '#7cc46b' : p.world === 'robot' ? '#58c8ff' : '#ff8fa3') : '#777788'); }
@@ -707,7 +707,7 @@ function loop(now) {
   tick(dt, true);
   // adaptive resolution: if the device struggles, render fewer pixels (keeps it smooth on phones)
   if (!TEST && G.mode === 'play') { perf.acc += dt; perf.n++; if (perf.acc > 3) { const avg = perf.acc / perf.n; perf.acc = 0; perf.n = 0;
-      if (avg > 1 / 40 && perf.pr > 0.6) { perf.pr = Math.max(0.6, perf.pr - 0.15); renderer.setPixelRatio(perf.pr); FX.setSize(window.innerWidth, window.innerHeight, perf.pr); }
+      if (avg > 1 / 45 && perf.pr > 0.5) { perf.pr = Math.max(0.5, perf.pr - 0.15); renderer.setPixelRatio(perf.pr); FX.setSize(window.innerWidth, window.innerHeight, perf.pr); }
       else if (avg < 1 / 58 && perf.pr < PIXR) { perf.pr = Math.min(PIXR, perf.pr + 0.1); renderer.setPixelRatio(perf.pr); FX.setSize(window.innerWidth, window.innerHeight, perf.pr); } } }
   if (!TEST) requestAnimationFrame(loop);
 }
@@ -729,6 +729,7 @@ function tick(dt, render) {
     autoCollect(); updatePrompt();
     if (G.world && G.world.ambObj) G.world.ambObj.update(G.t, dt, G.mode === 'title' ? new THREE.Vector3() : P.pos);
     if (G.world && G.world.anim) G.world.anim(G.t, dt);
+    if (G.world && G.world.cullList) { const f = G.mode === 'title' ? camera.position : P.pos; const R2 = QUALITY === 'high' ? 3000 : 1800; for (const o of G.world.cullList) { const dx = o.userData.cx - f.x, dz = o.userData.cz - f.z; o.visible = dx * dx + dz * dz < R2; } }
     if (render) FX.render(G.t);
   } catch (e) { console.error(e); }
 }
@@ -742,4 +743,4 @@ Promise.all([loadModels('assets/models/', VERSION, f => setLoad('Loading charact
   setLoad('Growing the forests...');
   setTimeout(() => { G.W = buildAll(); resize(); toTitle(); requestAnimationFrame(loop); lt.classList.add('hidden'); }, 30);
 }).catch(e => { console.error(e); setLoad('Loading failed — please refresh'); });
-G._debug = { tick, render: () => FX.render(G.t), hitEnemy, groundAt, action, findTarget, warp, enterWorld, P, mount, dismount, keys, ACTIONS, shoot, spawnEnemies, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; } };
+G._debug = { renderer, tick, render: () => FX.render(G.t), hitEnemy, groundAt, action, findTarget, warp, enterWorld, P, mount, dismount, keys, ACTIONS, shoot, spawnEnemies, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; } };

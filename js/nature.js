@@ -110,6 +110,7 @@ function leafCard(cols, n, size, lobes) { const S = 256; const [c, x] = cvs(S, S
   return { map: tex(c, true, false), alpha: true }; }
 
 // ---------------------------------------------------------------- materials
+const SMC = {}; export function SM(o) { const k = JSON.stringify(o); if (!SMC[k]) SMC[k] = new THREE.MeshStandardMaterial(o); return SMC[k]; }
 const MATS = {};
 export function mat(name, o = {}) {
   const key = name + JSON.stringify(o); if (MATS[key]) return MATS[key];
@@ -162,7 +163,7 @@ function kit(kind) {
   if (kind === 'broad' || kind === 'blossom' || kind === 'broad2') {
     const H = kind === 'blossom' ? 2.4 : rr(3.0, 3.6); wood.push(branch(0, 0, 0, 0.15, H, 0.05, 0.32, 0.2, 8));
     const crowns = kind === 'blossom' ? [[0.1, H + 0.6, 0, 2.0, 1.2, 2.0], [1.3, H + 0.2, 0.6, 1.3, 0.9, 1.2], [-1.2, H + 0.3, -0.5, 1.4, 0.9, 1.3]] : [[0.15, H + 1.4, 0, 2.2, 1.7, 2.2], [1.4, H + 0.7, 0.6, 1.5, 1.2, 1.4], [-1.3, H + 0.9, -0.6, 1.6, 1.2, 1.5], [0.2, H + 2.6, -0.3, 1.4, 1.1, 1.4]];
-    crowns.forEach(([x, y, z, a, b, c], i) => { if (i) wood.push(branch(0.1, H * 0.75, 0, x * 0.8, y - 0.3, z * 0.8, 0.14, 0.06, 5)); leaf.push(...foliageCloud(x, y, z, a, b, c, kind === 'blossom' ? 26 : 30, kind === 'blossom' ? 1.4 : 1.6)); });
+    crowns.forEach(([x, y, z, a, b, c], i) => { if (i) wood.push(branch(0.1, H * 0.75, 0, x * 0.8, y - 0.3, z * 0.8, 0.14, 0.06, 5)); leaf.push(...foliageCloud(x, y, z, a, b, c, kind === 'blossom' ? 18 : 20, kind === 'blossom' ? 1.6 : 1.85)); });
     if (kind === 'blossom') leafMat = 'blossom';
   } else if (kind === 'pine') {
     const H = 9; wood.push(branch(0, 0, 0, 0, H, 0, 0.3, 0.06, 7)); leafMat = 'pine';
@@ -215,9 +216,9 @@ export class Forest {
 
 // ---------------------------------------------------------------- grass field (chunked, wind)
 export function grassField(parent, x0, z0, x1, z1, density, maskFn, o = {}) {
-  const q = QUALITY === 'high' ? 1 : QUALITY === 'mid' ? 0.45 : 0.2; density *= q;
+  const q = QUALITY === 'high' ? 0.7 : QUALITY === 'mid' ? 0.42 : 0.2; density *= q;
   // clump of blades
-  const blades = []; const nb = 16; for (let i = 0; i < nb; i++) { const h = rr(0.22, 0.55) * (o.h || 1), w = rr(0.018, 0.034), lean = rr(-0.35, 0.35), a = rand() * 6.28, ox = rr(-0.3, 0.3), oz = rr(-0.3, 0.3);
+  const blades = []; const nb = 9; for (let i = 0; i < nb; i++) { const h = rr(0.22, 0.55) * (o.h || 1), w = rr(0.018, 0.034), lean = rr(-0.35, 0.35), a = rand() * 6.28, ox = rr(-0.3, 0.3), oz = rr(-0.3, 0.3);
     const g = new THREE.BufferGeometry(); const P = [], N = [], U = [], C = []; const segs = 3;
     for (let s = 0; s <= segs; s++) { const t = s / segs, ww = w * (1 - t * 0.92), y = h * t, bend = lean * t * t; for (const side of [-1, 1]) { P.push(side * ww, y, bend * h); N.push(0, 1, 0.3); U.push(side * 0.5 + 0.5, t); C.push(t, t, t); } }
     const idx = []; for (let s = 0; s < segs; s++) { const k = s * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
@@ -244,7 +245,7 @@ export function grassField(parent, x0, z0, x1, z1, density, maskFn, o = {}) {
     const im = new THREE.InstancedMesh(clump, m, pts.length);
     pts.forEach(([x, z], i) => { const patch = fbm(x * 0.08, z * 0.08, 3); dummy.position.set(x, o.y || 0, z); dummy.rotation.set(0, rand() * 6.28, 0); const s = (0.6 + patch * 0.9) * rr(0.8, 1.2); dummy.scale.set(s, s * rr(0.8, 1.3), s); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
       const v = 0.75 + patch * 0.45; col.setRGB(v * rr(0.95, 1.08), v * rr(0.95, 1.05), v * rr(0.85, 1.0)); im.setColorAt(i, col); });
-    im.receiveShadow = true; im.castShadow = false; im.computeBoundingSphere(); parent.add(im);
+    im.receiveShadow = true; im.castShadow = false; im.computeBoundingSphere(); im.userData.cull = true; im.userData.noAO = true; im.userData.cx = cx + CH / 2; im.userData.cz = cz + CH / 2; parent.add(im);
   }
 }
 
@@ -270,18 +271,18 @@ export function steppingStone(x, z, s = 0.8) { const g = new THREE.CylinderGeome
 // ---------------------------------------------------------------- props
 export function barrel(x, z, y = 0) { const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2(0.38 + Math.sin(t * Math.PI) * 0.07, t * 1.0)); } const g = new THREE.LatheGeometry(pts, 18); uvScale(g, 3, 1);
   const grp = new THREE.Group(); grp.position.set(x, y, z); grp.add(mesh(g, mat('wood', { color: '#b08060' }))); const top = mesh(new THREE.CircleGeometry(0.38, 18), mat('wood', { color: '#9a7050' }), 0, 1.0, 0); top.rotation.x = -Math.PI / 2; grp.add(top);
-  [0.12, 0.88].forEach(yy => { const r = mesh(new THREE.TorusGeometry(0.4 + Math.sin(yy * Math.PI) * 0.07, 0.022, 6, 24), new THREE.MeshStandardMaterial({ color: '#3a3a3a', metalness: 0.8, roughness: 0.4 }), 0, yy, 0); r.rotation.x = Math.PI / 2; grp.add(r); }); grp.rotation.y = rand() * 3; return grp; }
+  [0.12, 0.88].forEach(yy => { const r = mesh(new THREE.TorusGeometry(0.4 + Math.sin(yy * Math.PI) * 0.07, 0.022, 6, 24), SM({ color: '#3a3a3a', metalness: 0.8, roughness: 0.4 }), 0, yy, 0); r.rotation.x = Math.PI / 2; grp.add(r); }); grp.rotation.y = rand() * 3; return grp; }
 export function parasol(x, z, col = '#c8352a', h = 2.6) { const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, h, 6), mat('wood', { color: '#6a4a30' }), 0, h / 2, 0));
-  const fab = new THREE.MeshStandardMaterial({ color: col, roughness: 0.85, side: THREE.DoubleSide }); const cg = new THREE.ConeGeometry(1.5, 0.55, 16, 2, true); const p = cg.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)); const r = Math.hypot(p.getX(i), p.getZ(i)); const k = 1 - 0.06 * Math.abs(Math.cos(a * 8)); p.setX(i, Math.cos(a) * r * k); p.setZ(i, Math.sin(a) * r * k); } cg.computeVertexNormals();
+  const fab = SM({ color: col, roughness: 0.85, side: THREE.DoubleSide }); const cg = new THREE.ConeGeometry(1.5, 0.55, 16, 2, true); const p = cg.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)); const r = Math.hypot(p.getX(i), p.getZ(i)); const k = 1 - 0.06 * Math.abs(Math.cos(a * 8)); p.setX(i, Math.cos(a) * r * k); p.setZ(i, Math.sin(a) * r * k); } cg.computeVertexNormals();
   grp.add(mesh(cg, fab, 0, h, 0)); grp.add(mesh(new THREE.SphereGeometry(0.06, 8, 6), mat('wood', { color: '#3a2a1a' }), 0, h + 0.3, 0)); return grp; }
-export function lantern(x, y, z, col = '#ff9a3a', glowOnly = false) { const grp = new THREE.Group(); grp.position.set(x, y, z); const lm = new THREE.MeshStandardMaterial({ color: '#ffd9a8', emissive: col, emissiveIntensity: 2.2, roughness: 0.6 });
-  const g = new THREE.SphereGeometry(0.19, 14, 10); g.scale(1, 1.25, 1); grp.add(mesh(g, lm, 0, 0, 0, false)); grp.add(mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 10), new THREE.MeshStandardMaterial({ color: '#2a2018' }), 0, 0.25, 0, false)); grp.add(mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 10), new THREE.MeshStandardMaterial({ color: '#2a2018' }), 0, -0.25, 0, false));
+export function lantern(x, y, z, col = '#ff9a3a', glowOnly = false) { const grp = new THREE.Group(); grp.position.set(x, y, z); const lm = SM({ color: '#ffd9a8', emissive: col, emissiveIntensity: 2.2, roughness: 0.6 });
+  const g = new THREE.SphereGeometry(0.19, 14, 10); g.scale(1, 1.25, 1); grp.add(mesh(g, lm, 0, 0, 0, false)); grp.add(mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 10), SM({ color: '#2a2018' }), 0, 0.25, 0, false)); grp.add(mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 10), SM({ color: '#2a2018' }), 0, -0.25, 0, false));
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: T('glow').map, color: col, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.set(1.3, 1.3, 1); grp.add(s); return grp; }
 export function stoneLantern(x, z) { const grp = new THREE.Group(); grp.position.set(x, 0, z); const st = mat('stone', { color: '#c8c0b0' });
   grp.add(mesh(boxGeo(0.7, 0.25, 0.7, 1), st, 0, 0.12, 0)); grp.add(mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.9, 8), st, 0, 0.7, 0)); grp.add(mesh(boxGeo(0.55, 0.45, 0.55, 1), st, 0, 1.35, 0)); grp.add(mesh(new THREE.ConeGeometry(0.6, 0.4, 4), st, 0, 1.78, 0)).rotation.y = Math.PI / 4;
-  grp.add(mesh(boxGeo(0.3, 0.25, 0.6, 1), new THREE.MeshStandardMaterial({ color: '#ffcf8a', emissive: '#ff9a3a', emissiveIntensity: 2.5 }), 0, 1.35, 0, false)); return grp; }
+  grp.add(mesh(boxGeo(0.3, 0.25, 0.6, 1), SM({ color: '#ffcf8a', emissive: '#ff9a3a', emissiveIntensity: 2.5 }), 0, 1.35, 0, false)); return grp; }
 export function crateBox(x, z, y = 0, s = 1) { const g = boxGeo(s, s, s, s); return mesh(g, mat('wood', { color: '#c09060' }), x, y + s / 2, z); }
-export function sack(x, z) { const g = new THREE.SphereGeometry(0.35, 12, 8); g.scale(1, 1.3, 0.85); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.max(p.getY(i), -0.3)); g.computeVertexNormals(); const m = mesh(g, new THREE.MeshStandardMaterial({ color: '#c8b088', roughness: 1 }), x, 0.38, z); m.rotation.y = rand() * 3; return m; }
+export function sack(x, z) { const g = new THREE.SphereGeometry(0.35, 12, 8); g.scale(1, 1.3, 0.85); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.max(p.getY(i), -0.3)); g.computeVertexNormals(); const m = mesh(g, SM({ color: '#c8b088', roughness: 1 }), x, 0.38, z); m.rotation.y = rand() * 3; return m; }
 export function hedge(x, z, w, d, h = 1.1) { const f = new Forest(); const n = Math.max(1, Math.round(Math.max(w, d) / 1.1)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; f.add('bush', x - w / 2 + w * t * (w > d ? 1 : 0) + (w > d ? 0 : w / 2), z - d / 2 + d * t * (d >= w ? 1 : 0) + (d >= w ? 0 : d / 2), h * rr(0.9, 1.1)); } return f; }
 
 // ---------------------------------------------------------------- ambience: falling leaves, dust motes, light shafts

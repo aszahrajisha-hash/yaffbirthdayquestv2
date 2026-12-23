@@ -15,7 +15,7 @@ export const QUALITY = (() => {
   const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
   const q = new URLSearchParams(location.search).get('q');
   if (q === 'low' || q === 'high' || q === 'mid') return q;
-  return touch ? 'mid' : 'high';
+  return touch ? 'low' : 'mid';
 })();
 
 // look per world: sun direction, colours, fog, exposure, bloom
@@ -47,7 +47,7 @@ export function createPipeline(renderer, scene, camera) {
 
   // post-processing
   const size = new THREE.Vector2(); renderer.getSize(size);
-  const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: QUALITY === 'low' ? 0 : 4 });
+  const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: QUALITY === 'high' ? 4 : QUALITY === 'mid' ? 2 : 0 });
   const composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
   let gtao = null;
