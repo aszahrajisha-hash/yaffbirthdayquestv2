@@ -1,0 +1,70 @@
+{
+ "yaffi": {
+  "skin": "#f1af86",
+  "hair": "#564447"
+ },
+ "papa": {
+  "skin": "#f8c8ae",
+  "hair": "#776867"
+ },
+ "mama": {
+  "skin": "#fcd1be",
+  "hair": "#e4cec3"
+ },
+ "baba": {
+  "skin": "#fac8a5",
+  "hair": "#4e4347"
+ },
+ "jisha": {
+  "skin": "#f9c6ae",
+  "hair": "#563b3b"
+ },
+ "lia": {
+  "skin": "#faccb8",
+  "hair": "#634f4b"
+ },
+ "fathur": {
+  "skin": "#fbceb6",
+  "hair": "#584743"
+ },
+ "eja": {
+  "skin": "#e5a584",
+  "hair": "#524345"
+ },
+ "ean": {
+  "skin": "#e9b99e",
+  "hair": "#46363b"
+ },
+ "farhan": {
+  "skin": "#f3ab87",
+  "hair": "#2f2127"
+ },
+ "pakrt": {
+  "skin": "#f5be97",
+  "hair": "#19191e"
+ },
+ "imas": {
+  "skin": "#f9c398",
+  "hair": "#f0b98f"
+ },
+ "barista": {
+  "skin": "#f3bf9a",
+  "hair": "#51362d"
+ },
+ "nurse": {
+  "skin": "#e3b69f",
+  "hair": "#f7cdb5"
+ },
+ "clerk": {
+  "skin": "#f3c397",
+  "hair": "#3a3437"
+ },
+ "elder": {
+  "skin": "#f6bf97",
+  "hair": "#959595"
+ },
+ "fisher": {
+  "skin": "#f3ab86",
+  "hair": "#d7af5f"
+ }
+}
